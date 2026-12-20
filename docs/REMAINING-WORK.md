@@ -53,14 +53,15 @@ path, pass the SDK's own RGS verification, and the optimizer solves RTP to 0.965
       (feature splash), and app icons (192/512 PNG + favicon links). Every
       piece keeps its procedural fallback, and the missing-asset guards +
       `e2e/assets.spec.ts` verify each loads.
-- [x] **Final SFX** — all 7 delivered clips installed (`public/audio/*.wav`,
-      44.1 kHz/16-bit, clean peaks); drop-in swap, no code change. Win-line
-      highlights upgraded to layered neon strokes + an additive cell-glow
-      flare (`fx/line-glow.webp`, generated + wired).
-- [x] **Music** — placeholder seamless ambient loops shipped for base + free
-      spins (`scripts/gen-placeholder-music.mjs` → `public/audio/music/*.wav`)
-      with a cross-fading loop manager in `sound.ts`; a composer's final
-      webm/mp3 loops are a pure file swap (`docs/asset-spec.md` §3).
+- [x] **SFX + music** — 19 designed cues and 2 composed loops (base + free
+      spins) synthesized/mastered by `scripts/gen-audio.mjs`, shipped as
+      webm + mp3 in `public/audio/`, triggered by `core/audioDirector.ts`
+      (per-reel stops, anticipation risers, tiered win fanfares, rollup ticks,
+      music ducking). Designer files are a pure drop-in (`docs/asset-spec.md` §2).
+- [x] **Win presentation** — physical reel motion (wind-up, motion blur,
+      spring landing), staggered stops with scatter anticipation, animated
+      neon paylines with per-line amounts, symbol bloom/dimming, particle
+      bursts/fountains, tier-escalating celebration overlay.
 - [ ] **Per-game art theming** (optional) — all three games share the one
       (NovaForge-themed) symbol set. The `THEMED_SYMBOL_SETS` seam in
       `config/assets.ts` takes per-game overrides as a pure data change.
