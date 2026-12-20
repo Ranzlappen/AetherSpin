@@ -35,7 +35,7 @@
 {#if buyBonusMode}
   <button class="buy panel" {disabled} on:click={request}>
     <span class="title neon-text">{$t('buyBonus.label')}</span>
-    <span class="price">{formatCurrency(cost, $currency, $localeTag)}</span>
+    <span class="price num">{formatCurrency(cost, $currency, $localeTag)}</span>
   </button>
 
   {#if confirming}

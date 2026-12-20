@@ -174,7 +174,11 @@ function impact(sec = 1.4, { low = 34, seed = 81 } = {}) {
 }
 
 /** A sustained supersaw chord (one voice per note), low-passed. */
-function padChord(notes, sec, { cutoff = 1400, attack = 0.6, release = 1.2, voices = 3, detune = 12, seed = 5 } = {}) {
+function padChord(
+  notes,
+  sec,
+  { cutoff = 1400, attack = 0.6, release = 1.2, voices = 3, detune = 12, seed = 5 } = {}
+) {
   const total = sec + release;
   const out = mono(total);
   notes.forEach((n, k) => {
@@ -341,7 +345,13 @@ const SFX = {
   scatter() {
     const bus = stereo(2.2);
     for (let i = 0; i < 7; i++) {
-      place(bus, bell(mtof(pn(i + 5, 5)), 1.2, { ratio: 3.5, index: 3.5, tau: 0.3 }), i * 0.06, 0.28, (i / 6) * 1.4 - 0.7);
+      place(
+        bus,
+        bell(mtof(pn(i + 5, 5)), 1.2, { ratio: 3.5, index: 3.5, tau: 0.3 }),
+        i * 0.06,
+        0.28,
+        (i / 6) * 1.4 - 0.7
+      );
     }
     place(bus, whoosh(0.8, 2000, 10000, { seed: 19 }), 0, 0.25);
     return master(bus, { verb: 0.5, tail: 2, rms: 0.13 });
@@ -361,7 +371,13 @@ const SFX = {
     const bus = stereo(1.9);
     const notes = ['D5', 'F5', 'A5', 'D6'];
     notes.forEach((n, i) => {
-      place(bus, bell(mtof(note(n)), 1.2, { ratio: 3.0, index: 3, tau: 0.32 }), i * 0.075, 0.38, i * 0.25 - 0.375);
+      place(
+        bus,
+        bell(mtof(note(n)), 1.2, { ratio: 3.0, index: 3, tau: 0.32 }),
+        i * 0.075,
+        0.38,
+        i * 0.25 - 0.375
+      );
       place(bus, pluck(mtof(note(n)) / 2, 0.4, { cutoff: 2400, tau: 0.12 }), i * 0.075, 0.12);
     });
     place(bus, glass(mtof(note('A6')), 0.8, 0.2), 0.32, 0.15, 0.3);
@@ -387,7 +403,13 @@ const SFX = {
       placeStereo(bus, st, times[i], 0.55);
     });
     for (let i = 0; i < 8; i++) {
-      place(bus, bell(mtof(pn(i + 5, 5)), 1.0, { ratio: 3.5, index: 3, tau: 0.26 }), 0.62 + i * 0.05, 0.2, (i % 2 ? 1 : -1) * 0.55);
+      place(
+        bus,
+        bell(mtof(pn(i + 5, 5)), 1.0, { ratio: 3.5, index: 3, tau: 0.26 }),
+        0.62 + i * 0.05,
+        0.2,
+        (i % 2 ? 1 : -1) * 0.55
+      );
     }
     place(bus, crash(2.4, 25), 0.62, 0.3, 0);
     return master(bus, { verb: 0.4, tail: 2.2, rms: 0.17 });
@@ -439,7 +461,13 @@ const SFX = {
     });
     placeStereo(bus, chorus(pad, { mix: 0.5, depth: 0.005 }), 1.0, 0.45);
     for (let i = 0; i < 10; i++) {
-      place(bus, bell(mtof(pn(i + 5, 5)), 1.2, { ratio: 3.5, index: 3.5, tau: 0.35 }), 1.02 + i * 0.055, 0.22, (i % 2 ? 1 : -1) * (0.2 + i * 0.05));
+      place(
+        bus,
+        bell(mtof(pn(i + 5, 5)), 1.2, { ratio: 3.5, index: 3.5, tau: 0.35 }),
+        1.02 + i * 0.055,
+        0.22,
+        (i % 2 ? 1 : -1) * (0.2 + i * 0.05)
+      );
     }
     place(bus, crash(3, 34), 1.0, 0.35);
     return master(bus, { verb: 0.45, tail: 2.6, rms: 0.17 });
@@ -448,11 +476,21 @@ const SFX = {
   /** Feature ends: warm resolving chord and a soft bell answer. */
   freeSpinEnd() {
     const bus = stereo(3.6);
-    const pad = padChord([note('Bb2'), note('F3'), note('D4'), note('A4')], 0.9, { cutoff: 2200, attack: 0.08, release: 1.2 });
+    const pad = padChord([note('Bb2'), note('F3'), note('D4'), note('A4')], 0.9, {
+      cutoff: 2200,
+      attack: 0.08,
+      release: 1.2,
+    });
     placeStereo(bus, chorus(pad, { mix: 0.5 }), 0, 0.45);
-    const pad2 = padChord([note('D3'), note('A3'), note('D4'), note('F#4'), note('A4')], 1.2, { cutoff: 2600, attack: 0.1, release: 1.6 });
+    const pad2 = padChord([note('D3'), note('A3'), note('D4'), note('F#4'), note('A4')], 1.2, {
+      cutoff: 2600,
+      attack: 0.1,
+      release: 1.6,
+    });
     placeStereo(bus, chorus(pad2, { mix: 0.5 }), 0.85, 0.5);
-    ['A5', 'F#5', 'D6'].forEach((n, i) => place(bus, bell(mtof(note(n)), 1.4, { tau: 0.45, index: 2.5 }), 0.85 + i * 0.12, 0.25, i * 0.5 - 0.5));
+    ['A5', 'F#5', 'D6'].forEach((n, i) =>
+      place(bus, bell(mtof(note(n)), 1.4, { tau: 0.45, index: 2.5 }), 0.85 + i * 0.12, 0.25, i * 0.5 - 0.5)
+    );
     place(bus, impact(1.2, { low: 40, seed: 35 }), 0.85, 0.4);
     return master(bus, { verb: 0.45, tail: 2.2, rms: 0.14 });
   },
@@ -478,7 +516,8 @@ const SFX = {
     svf(sweep, 'lp', glide(300, 6000, 0.6), 2.5);
     shape(sweep, adsr(0.05, 0.3, 0.5, 0.3, 0.5));
     place(bus, sweep, 0, 0.35);
-    for (let i = 0; i < 6; i++) place(bus, glass(mtof(pn(i + 8, 5)), 0.5, 0.1), 0.25 + i * 0.05, 0.14, (i % 2 ? 1 : -1) * 0.5);
+    for (let i = 0; i < 6; i++)
+      place(bus, glass(mtof(pn(i + 8, 5)), 0.5, 0.1), 0.25 + i * 0.05, 0.14, (i % 2 ? 1 : -1) * 0.5);
     place(bus, impact(0.8, { low: 45, seed: 39 }), 0.55, 0.45);
     return master(bus, { verb: 0.4, tail: 1.4, rms: 0.14 });
   },
@@ -505,8 +544,15 @@ const SFX = {
       [0.64, [note('C4'), note('E4'), note('G4'), note('C5')], 0.3],
       [0.96, [note('D4'), note('F#4'), note('A4'), note('D5'), note('F#5')], 2.2],
     ];
-    for (const [at, c, len] of seq) placeStereo(bus, chorus(stab(c, len + 0.3, { cutoff: 6000, tau: len > 1 ? 0.8 : 0.15 }), { mix: 0.5 }), 1.2 + at, 0.55);
-    for (let i = 0; i < 14; i++) place(bus, bell(mtof(pn(i + 5, 5)), 1.3, { tau: 0.35 }), 2.16 + i * 0.045, 0.18, Math.sin(i) * 0.7);
+    for (const [at, c, len] of seq)
+      placeStereo(
+        bus,
+        chorus(stab(c, len + 0.3, { cutoff: 6000, tau: len > 1 ? 0.8 : 0.15 }), { mix: 0.5 }),
+        1.2 + at,
+        0.55
+      );
+    for (let i = 0; i < 14; i++)
+      place(bus, bell(mtof(pn(i + 5, 5)), 1.3, { tau: 0.35 }), 2.16 + i * 0.045, 0.18, Math.sin(i) * 0.7);
     place(bus, crash(3.5, 43), 1.2, 0.35);
     place(bus, crash(3.5, 44), 2.16, 0.3);
     return master(bus, { verb: 0.45, tail: 2.8, rms: 0.19 });
@@ -619,7 +665,14 @@ const MUSIC = {
       const at = c * 2 * s.bar;
       const len = 2 * s.bar;
       // Pad: lush detuned saws, slowly breathing filter, wide chorus.
-      const p = padChord(ch.pad.map(note), len, { cutoff: 1500, attack: 1.0, release: 2.2, voices: 3, detune: 11, seed: 100 + c });
+      const p = padChord(ch.pad.map(note), len, {
+        cutoff: 1500,
+        attack: 1.0,
+        release: 2.2,
+        voices: 3,
+        detune: 11,
+        seed: 100 + c,
+      });
       svf(p, 'lp', (t) => 1300 + 500 * Math.sin((2 * Math.PI * t) / len), 0.7);
       placeStereo(pad, chorus(p, { rate: 0.25, depth: 0.005, mix: 0.55 }), at, 1);
       // Bass: soft sine+tri root, pulsing in halves.
@@ -647,7 +700,13 @@ const MUSIC = {
         for (let k = 0; k < 4; k++) {
           if (r() < 0.55) {
             const deg = Math.floor(r() * 7);
-            place(bells, bell(mtof(pn(deg + 5, 5)), 2.4, { ratio: 3.5, index: 3, tau: 0.7 }), at + k * s.beat * 2 + s.beat, 0.8, r() * 1.2 - 0.6);
+            place(
+              bells,
+              bell(mtof(pn(deg + 5, 5)), 2.4, { ratio: 3.5, index: 3, tau: 0.7 }),
+              at + k * s.beat * 2 + s.beat,
+              0.8,
+              r() * 1.2 - 0.6
+            );
           }
         }
       }
@@ -658,15 +717,22 @@ const MUSIC = {
       place(kit, kick(0.5, { punch: 0.9, low: 44 }), bt, 1);
       place(kit, kick(0.5, { punch: 0.9, low: 44 }), bt + s.beat * 2.5, 0.75);
       place(kit, clap(0.5, 300 + b), bt + s.beat * 2, 0.7);
-      for (let k = 0; k < 8; k++) place(hats, hat(false, 400 + b * 8 + k), bt + k * (s.beat / 2), k % 2 ? 0.55 : 0.85, 0.25);
-      for (let k = 0; k < 16; k++) place(hats, shaker(500 + b * 16 + k), bt + k * (s.beat / 4), k % 4 === 2 ? 0.7 : 0.35, -0.3);
+      for (let k = 0; k < 8; k++)
+        place(hats, hat(false, 400 + b * 8 + k), bt + k * (s.beat / 2), k % 2 ? 0.55 : 0.85, 0.25);
+      for (let k = 0; k < 16; k++)
+        place(hats, shaker(500 + b * 16 + k), bt + k * (s.beat / 4), k % 4 === 2 ? 0.7 : 0.35, -0.3);
     }
     pump(pad, s, 0.25);
     pump(bass, s, 0.35);
     const stems = [
       stemTo(withVerb(pad, 0.5, { room: 0.9, damp: 0.5, tailSec: 4 }), -21),
       stemTo(bass, -21),
-      stemTo(withVerb(withDelay(arp, 0.4, { time: s.beat * 0.75, feedback: 0.45, tailSec: 3 }), 0.3, { tailSec: 3 }), -26),
+      stemTo(
+        withVerb(withDelay(arp, 0.4, { time: s.beat * 0.75, feedback: 0.45, tailSec: 3 }), 0.3, {
+          tailSec: 3,
+        }),
+        -26
+      ),
       stemTo(withVerb(kit, 0.25, { room: 0.85, tailSec: 2.5 }), -22),
       stemTo(hats, -31),
       stemTo(withVerb(bells, 0.7, { room: 0.92, damp: 0.3, tailSec: 4 }), -29),
@@ -689,7 +755,14 @@ const MUSIC = {
     CHART.forEach((ch, c) => {
       const at = c * 2 * s.bar;
       const len = 2 * s.bar;
-      const p = padChord(ch.pad.map(note), len, { cutoff: 2600, attack: 0.08, release: 0.8, voices: 5, detune: 16, seed: 200 + c });
+      const p = padChord(ch.pad.map(note), len, {
+        cutoff: 2600,
+        attack: 0.08,
+        release: 0.8,
+        voices: 5,
+        detune: 16,
+        seed: 200 + c,
+      });
       placeStereo(pad, chorus(p, { rate: 0.4, depth: 0.004, mix: 0.55 }), at, 1);
       // Offbeat rolling bass (classic driving pattern): 8ths, root + octave.
       const f = mtof(note(ch.root) + 12);
@@ -711,7 +784,15 @@ const MUSIC = {
       // Lead hook: bell motif on every other chord.
       if (c % 2 === 0) {
         const motif = [4, 3, 2, 4, 5, 4];
-        motif.forEach((d, k) => place(lead, bell(mtof(pn(d + 5, 5)), 1.2, { ratio: 3.5, index: 4, tau: 0.32 }), at + k * s.beat * 0.75, 0.9, (k % 2 ? 1 : -1) * 0.3));
+        motif.forEach((d, k) =>
+          place(
+            lead,
+            bell(mtof(pn(d + 5, 5)), 1.2, { ratio: 3.5, index: 4, tau: 0.32 }),
+            at + k * s.beat * 0.75,
+            0.9,
+            (k % 2 ? 1 : -1) * 0.3
+          )
+        );
       }
     });
     for (let b = 0; b < s.bars; b++) {
@@ -719,10 +800,14 @@ const MUSIC = {
       for (let k = 0; k < 4; k++) place(kit, kick(0.45, { punch: 1.1, low: 48 }), bt + k * s.beat, 1);
       place(kit, clap(0.45, 600 + b), bt + s.beat, 0.8);
       place(kit, clap(0.45, 700 + b), bt + s.beat * 3, 0.8);
-      for (let k = 0; k < 4; k++) place(hats, hat(true, 800 + b * 4 + k), bt + k * s.beat + s.beat / 2, 0.8, 0.2);
-      for (let k = 0; k < 16; k++) place(hats, hat(false, 900 + b * 16 + k), bt + k * (s.beat / 4), k % 2 ? 0.35 : 0.55, -0.25);
+      for (let k = 0; k < 4; k++)
+        place(hats, hat(true, 800 + b * 4 + k), bt + k * s.beat + s.beat / 2, 0.8, 0.2);
+      for (let k = 0; k < 16; k++)
+        place(hats, hat(false, 900 + b * 16 + k), bt + k * (s.beat / 4), k % 2 ? 0.35 : 0.55, -0.25);
       // Phrase-end fill.
-      if (b % 8 === 7) for (let k = 0; k < 4; k++) place(kit, snare(0.3, 1000 + b * 4 + k), bt + s.beat * 3 + k * (s.beat / 4), 0.4 + k * 0.15);
+      if (b % 8 === 7)
+        for (let k = 0; k < 4; k++)
+          place(kit, snare(0.3, 1000 + b * 4 + k), bt + s.beat * 3 + k * (s.beat / 4), 0.4 + k * 0.15);
     }
     // Risers into each 8-bar phrase, crash on each downbeat.
     for (const phrase of [0, 8]) {
@@ -775,7 +860,16 @@ function emit(base, st, { channels = 2, music = false } = {}) {
     return;
   }
   const common = ['-hide_banner', '-loglevel', 'error', '-y', '-i', wavPath, '-map_metadata', '-1'];
-  execFileSync('ffmpeg', [...common, '-c:a', 'libvorbis', '-q:a', music ? '4' : '3', '-f', 'webm', `${base}.webm`]);
+  execFileSync('ffmpeg', [
+    ...common,
+    '-c:a',
+    'libvorbis',
+    '-q:a',
+    music ? '4' : '3',
+    '-f',
+    'webm',
+    `${base}.webm`,
+  ]);
   execFileSync('ffmpeg', [...common, '-c:a', 'libmp3lame', '-q:a', music ? '3' : '4', `${base}.mp3`]);
   rmSync(tmp, { recursive: true, force: true });
 }

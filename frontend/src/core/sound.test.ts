@@ -67,4 +67,21 @@ describe('sound', () => {
     }).not.toThrow();
     vi.restoreAllMocks();
   });
+
+  it('loads the audio engine on demand and starts music requested before it arrived', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const m = new SoundManager();
+    m.setMuted(true);
+    m.playMusic('base'); // engine not loaded yet: remembered, not dropped
+    expect(m.currentMusic).toBe('base');
+    const first = m.load();
+    expect(m.load()).toBe(first); // one fetch, shared
+    await first;
+    expect(m.currentMusic).toBe('base');
+    expect(m.muted).toBe(true);
+    expect(() => m.play('reelStop')).not.toThrow();
+    m.dispose();
+    expect(m.currentMusic).toBeNull();
+    vi.restoreAllMocks();
+  });
 });

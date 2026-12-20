@@ -63,7 +63,9 @@ export function initAudioDirector(mgr: SoundManager = sound): () => void {
 
     bus.on('fx:expandWild', () => mgr.play('expandWild')),
 
-    bus.on('fx:multiplierWild', ({ value }) => mgr.play('multiplierWild', { rate: value >= 5 ? 1.25 : value >= 3 ? 1.1 : 1 })),
+    bus.on('fx:multiplierWild', ({ value }) =>
+      mgr.play('multiplierWild', { rate: value >= 5 ? 1.25 : value >= 3 ? 1.1 : 1 })
+    ),
 
     bus.on('ladder:step', ({ globalMultiplier }) =>
       mgr.play('ladderStep', { rate: 1 + Math.max(0, globalMultiplier - 2) * 0.12 })

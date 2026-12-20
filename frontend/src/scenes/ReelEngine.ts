@@ -614,7 +614,12 @@ export class ReelEngine {
     const label = amount > 0 ? formatCurrency(amount * getCurrentBet(), get(currency), get(localeTag)) : '';
     const color = parseInt(getSymbolColor(scatterSymbolId).replace('#', ''), 16);
     const prior = this.winShow?.wins ?? [];
-    this.winShow = { wins: [...prior, { cells, color, points: null, label, isCluster: false }], t: 0, index: -1, since: 0 };
+    this.winShow = {
+      wins: [...prior, { cells, color, points: null, label, isCluster: false }],
+      t: 0,
+      index: -1,
+      since: 0,
+    };
     for (const c of cells) this.spawnRing(c.reel, c.row, color, 1.8);
     this.applyWinView();
   }
@@ -831,7 +836,8 @@ export class ReelEngine {
       step: (_f, p) => {
         const grow = Math.min(1, p / 0.35);
         beam.height = 10 + (BOARD_HEIGHT * 1.6 - 10) * easeOutCubic(grow);
-        beam.y = origin * CELL + CELL / 2 + (BOARD_HEIGHT / 2 - (origin * CELL + CELL / 2)) * easeOutCubic(grow);
+        beam.y =
+          origin * CELL + CELL / 2 + (BOARD_HEIGHT / 2 - (origin * CELL + CELL / 2)) * easeOutCubic(grow);
         beam.alpha = p < 0.35 ? 1 : 1 - (p - 0.35) / 0.65;
       },
     });
@@ -900,10 +906,14 @@ export class ReelEngine {
       const label = betPerLine > 0 ? formatCurrency(win.amount * betPerLine, cur, loc) : '';
       if ('line' in win) {
         const line = paylines[win.line] ?? [];
-        const cells = Array.from({ length: Math.min(win.count, line.length) }, (_, reel) => ({ reel, row: line[reel] }));
+        const cells = Array.from({ length: Math.min(win.count, line.length) }, (_, reel) => ({
+          reel,
+          row: line[reel],
+        }));
         // Extend the stroke to the board edges for a full neon tube.
         const points: number[] = [0, line[0] * CELL + CELL / 2];
-        for (let reel = 0; reel < line.length; reel++) points.push(reel * REEL_WIDTH + CELL / 2, line[reel] * CELL + CELL / 2);
+        for (let reel = 0; reel < line.length; reel++)
+          points.push(reel * REEL_WIDTH + CELL / 2, line[reel] * CELL + CELL / 2);
         points.push(BOARD_WIDTH, line[line.length - 1] * CELL + CELL / 2);
         return { cells, color, points, label, isCluster: false };
       }
@@ -997,7 +1007,7 @@ export class ReelEngine {
     // A spark rides the (first) active payline.
     const active = show.index < 0 ? show.wins[0] : show.wins[show.index];
     if (active?.points && !this.reducedMotion) {
-      const along = progress < 1 ? progress : (t - LINE_DRAW_S) % 0.9 / 0.9;
+      const along = progress < 1 ? progress : ((t - LINE_DRAW_S) % 0.9) / 0.9;
       const [x, y] = pointAlong(active.points, along);
       this.sparkSprite.visible = true;
       this.sparkSprite.x = x;
@@ -1117,7 +1127,8 @@ export class ReelEngine {
         }
         // Blur on/off as the reel crosses the threshold mid-cell.
         const blurred = reel.speed > BLUR_SPEED && !this.reducedMotion;
-        for (const cell of reel.cells) if (cell.blurred !== blurred) this.setCellSymbol(cell, cell.symbolId, blurred);
+        for (const cell of reel.cells)
+          if (cell.blurred !== blurred) this.setCellSymbol(cell, cell.symbolId, blurred);
         return;
       }
       case 'bounce': {
@@ -1220,7 +1231,8 @@ export class ReelEngine {
 
         const tease = teasing && cell.symbolId === scatterSymbolId ? 1 : 0;
         const breathe = this.reducedMotion ? 0 : Math.sin(time * Math.PI * 2.2);
-        const scale = 1 + cell.pop + cell.lit * (0.045 + 0.04 * breathe) + tease * 0.05 * (0.5 + 0.5 * breathe);
+        const scale =
+          1 + cell.pop + cell.lit * (0.045 + 0.04 * breathe) + tease * 0.05 * (0.5 + 0.5 * breathe);
         cell.body.scale.set(scale);
 
         // Dim: darken and slightly shrink the non-winners.

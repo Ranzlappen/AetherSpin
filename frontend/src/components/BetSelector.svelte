@@ -28,7 +28,7 @@
     <button class="step" aria-label={$t('bet.decrease')} on:click={dec} disabled={atMin || $isSpinning}>
       −
     </button>
-    <span class="value neon-text">{$currentBetLabel}</span>
+    <span class="value num neon-text">{$currentBetLabel}</span>
     <button class="step" aria-label={$t('bet.increase')} on:click={inc} disabled={atMax || $isSpinning}>
       +
     </button>

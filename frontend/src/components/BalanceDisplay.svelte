@@ -6,7 +6,7 @@
 
 <div class="balance panel">
   <span class="label">{$t('hud.balance')}</span>
-  <span class="value neon-text">{$balanceLabel}</span>
+  <span class="value num neon-text">{$balanceLabel}</span>
 </div>
 
 <style>

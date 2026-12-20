@@ -8,7 +8,8 @@
   import { Stage } from '../scenes/Stage';
   import { parseRgsParams, RgsClient, RgsError, type RgsTransport } from '../core/rgsClient';
   import { resolveTransportMode } from '../core/transportMode';
-  import { MockRgsClient } from '../core/mockRgs';
+  // The mock RGS is a demo/QA transport, imported on demand below so a real RGS
+  // session never downloads it.
   import { parseReplayMode, loadReplayBooks, makeReplayProvider, replayStatus } from '../core/replayRgs';
   import { BookPlayer } from '../core/bookPlayer';
   import {
@@ -37,7 +38,6 @@
   import SpinButton from './SpinButton.svelte';
   import WinDisplay from './WinDisplay.svelte';
   import Autoplay from './Autoplay.svelte';
-  import PaytableModal from './PaytableModal.svelte';
   import BuyBonusButton from './BuyBonusButton.svelte';
   import FreeSpinsBanner from './FreeSpinsBanner.svelte';
   import SoundToggle from './SoundToggle.svelte';
@@ -59,6 +59,17 @@
   let loadingMessage = tn('app.initializing');
   let usingMock = false;
   let paytableOpen = false;
+  // The paytable is only needed on demand: split it out of the boot bundle and
+  // fetch it on first open (warmed in the background once boot settles).
+  type PaytableComponent = typeof import('./PaytableModal.svelte').default;
+  let PaytableModal: PaytableComponent | null = null;
+  function loadPaytable(): Promise<PaytableComponent> {
+    return import('./PaytableModal.svelte').then((m) => (PaytableModal = m.default));
+  }
+  async function openPaytable(): Promise<void> {
+    if (!PaytableModal) await loadPaytable();
+    paytableOpen = true;
+  }
   let fps = 0;
 
   // First-run "Space to spin" hint: desktop pointers only, until the first
@@ -77,10 +88,12 @@
   let insetObserver: ResizeObserver | null = null;
 
   function updateInsets(): void {
-    if (!stage) return;
     const breathing = 8;
     const top = insetEls.top ? insetEls.top.getBoundingClientRect().height : 0;
     const bottom = insetEls.bottom ? insetEls.bottom.getBoundingClientRect().height : 0;
+    // Exposed to CSS so the floating win plate can sit clear of the dock.
+    document.documentElement.style.setProperty('--hud-bottom-h', `${bottom}px`);
+    if (!stage) return;
     stage.setInsets(top + breathing, bottom + breathing);
   }
 
@@ -105,7 +118,7 @@
 
   onMount(async () => {
     const bootStart = performance.now();
-    sound.load();
+    void sound.load();
     sound.setMuted(false);
     audioDirectorOff = initAudioDirector();
 
@@ -153,6 +166,7 @@
     }
 
     if (decision.mode === 'mock') {
+      const { MockRgsClient } = await import('../core/mockRgs');
       // QA replay viewer: ?replay=base|bonus serves the committed golden-book
       // corpus deterministically (one book per spin) for the active game.
       const replayMode = parseReplayMode(new URLSearchParams(window.location.search).get('replay'));
@@ -207,6 +221,7 @@
       currency.set(auth.balance.currency);
       startSession(auth.balance.amount); // begin responsible-gaming session tracking
       loading = false;
+      void loadPaytable().catch(() => {}); // warm the on-demand chunk
       // Resume an unfinished round instead of starting a new one (RGS contract).
       if (player && auth.round && auth.round.book && auth.round.state !== 'resolved') {
         try {
@@ -329,7 +344,7 @@
         <!-- Accessible name is its visible "Max win N×" text; the title hints
              that it opens the paytable without colliding with the info button's
              "Paytable" label. -->
-        <button class="maxwin-chip" on:click={() => (paytableOpen = true)} title={$t('paytable.open')}>
+        <button class="maxwin-chip" on:click={openPaytable} title={$t('paytable.open')}>
           {$t('hud.maxWin', { max: WINCAP_MULTIPLIER.toLocaleString($localeTag) })}
         </button>
       </div>
@@ -340,9 +355,7 @@
         <HudClock />
         <TurboToggle />
         <SoundToggle />
-        <button class="icon-btn" aria-label={$t('paytable.open')} on:click={() => (paytableOpen = true)}>
-          i
-        </button>
+        <button class="icon-btn" aria-label={$t('paytable.open')} on:click={openPaytable}> i </button>
       </div>
     </header>
 
@@ -364,7 +377,7 @@
       <div class="right-controls">
         <div class="dock-win panel" role="status">
           <span class="dock-win-label">{$t('hud.win')}</span>
-          <span class="dock-win-value" class:zero={$totalWin === 0}>{$totalWinLabel}</span>
+          <span class="dock-win-value num" class:zero={$totalWin === 0}>{$totalWinLabel}</span>
         </div>
         <Autoplay on:start={onAutoplayStart} on:stop={stopAutoplay} />
       </div>
@@ -401,7 +414,9 @@
     </div>
   {/if}
 
-  <PaytableModal open={paytableOpen} on:close={() => (paytableOpen = false)} />
+  {#if PaytableModal}
+    <svelte:component this={PaytableModal} open={paytableOpen} on:close={() => (paytableOpen = false)} />
+  {/if}
   <RealityCheck />
   <AgeGate />
 </div>
@@ -497,6 +512,9 @@
     /* Ride the frame's lower band: clear of the marquee up top, the symbols in
        the window, and the control dock below. */
     bottom: 25%;
+    /* …but never lower than the top of the measured dock, or on phones the
+       plate lands on the spin button. */
+    bottom: max(25%, calc(var(--hud-bottom-h, 0px) + 0.6rem));
     left: 0;
     right: 0;
     display: flex;

@@ -9,7 +9,9 @@
  * resolve through {@link assetUrl} so the same registry works bundle-relative
  * (dev/CI) or from a CDN (`VITE_ASSET_BASE`). No Pixi or Svelte imports.
  */
-import { Howl, Howler } from 'howler';
+// Type-only: the Howler runtime (~10 KB gz) is imported on demand in load(), so
+// it stays out of the boot bundle — nothing can sound before a user gesture.
+import type { Howl } from 'howler';
 import { assetUrl } from '../config/assets';
 
 /** Named sounds the game can request. */
@@ -131,17 +133,38 @@ export class SoundManager {
   private readonly held = new Map<SoundName, number>();
   private activeMusic: MusicName | null = null;
   private isMuted = false;
-  private loaded = false;
+  private loading: Promise<void> | null = null;
+  private lib: typeof import('howler') | null = null;
+  /** Bumped by dispose() so a load still in flight never resurrects sounds. */
+  private generation = 0;
   private duckLevel = 1;
   private lastTick = 0;
 
   /**
-   * Lazily create {@link Howl} instances for every registered source. Sounds with
-   * no source are skipped. Safe to call multiple times.
+   * Fetch Howler and create {@link Howl} instances for every registered source.
+   * Sounds with no source are skipped. Safe to call multiple times; music asked
+   * for before it resolves starts as soon as it does.
    */
-  load(): void {
-    if (this.loaded) return;
-    this.loaded = true;
+  load(): Promise<void> {
+    if (this.loading) return this.loading;
+    const gen = this.generation;
+    this.loading = import('howler')
+      .then((lib) => {
+        if (gen !== this.generation) return;
+        this.lib = lib;
+        this.createHowls(lib.Howl);
+        this.setMuted(this.isMuted);
+        const pending = this.activeMusic;
+        if (pending) {
+          this.activeMusic = null;
+          this.playMusic(pending, MUSIC_FADE_MS);
+        }
+      })
+      .catch((err) => console.warn('[sound] audio engine failed to load:', err));
+    return this.loading;
+  }
+
+  private createHowls(Howl: typeof import('howler').Howl): void {
     for (const name of Object.keys(SOUND_SOURCES) as SoundName[]) {
       const src = SOUND_SOURCES[name];
       if (!src || src.length === 0) continue;
@@ -251,7 +274,8 @@ export class SoundManager {
     if (this.isMuted) return undefined;
     const howl = this.howls.get(name);
     if (!howl) return undefined;
-    const opts: PlayOptions = typeof volumeOrOptions === 'number' ? { volume: volumeOrOptions } : volumeOrOptions;
+    const opts: PlayOptions =
+      typeof volumeOrOptions === 'number' ? { volume: volumeOrOptions } : volumeOrOptions;
     try {
       if (LOOPING.has(name) && this.held.has(name)) return this.held.get(name);
       const id = howl.play();
@@ -313,7 +337,7 @@ export class SoundManager {
   setMuted(muted: boolean): void {
     this.isMuted = muted;
     try {
-      Howler.mute(muted);
+      this.lib?.Howler.mute(muted);
     } catch {
       // Howler not available (e.g. SSR/test) — ignore.
     }
@@ -337,7 +361,9 @@ export class SoundManager {
     this.music.clear();
     this.held.clear();
     this.activeMusic = null;
-    this.loaded = false;
+    this.loading = null;
+    this.lib = null;
+    this.generation++;
   }
 }
 

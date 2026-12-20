@@ -3,7 +3,7 @@
  * handles responsive resize. Exposes an FPS-monitor hook for the performance
  * budget. Pixi-only; the rest of the app talks to it through the event bus.
  */
-import { Application, Container, type Ticker } from 'pixi.js';
+import { Application, Container, Sprite, type Ticker } from 'pixi.js';
 import { Background } from './Background';
 import { ReelEngine } from './ReelEngine';
 import { Particles } from './Particles';
@@ -11,6 +11,7 @@ import { bus, type WinTier } from '../core/eventBus';
 import { track } from '../core/telemetry';
 import { preloadAssets } from '../core/assetLoader';
 import { TARGET_FPS } from '../config/gameConfig';
+import { destroyFxTextures, fxTexture } from './fxTextures';
 
 /** Wait (bounded) for the display typefaces Pixi text uses. */
 async function loadFonts(): Promise<void> {
@@ -56,6 +57,13 @@ export class Stage {
   private celebrateOff: (() => void) | null = null;
   private freeSpinsOnOff: (() => void) | null = null;
   private freeSpinsEndOff: (() => void) | null = null;
+  private extraOffs: Array<() => void> = [];
+  /** Screen-shake amplitude (px, decays) and the board's resting position. */
+  private shake = 0;
+  private baseX = 0;
+  private baseY = 0;
+  /** Full-screen additive flash for feature moments. */
+  private flash: Sprite | null = null;
   private reducedMotion = false;
   /** Reserved DOM-HUD bands (CSS px) the board must not sit under. */
   private insetTop = 0;
@@ -123,14 +131,30 @@ export class Stage {
     app.stage.addChild(this.world);
     this.world.addChild(this.reels.view);
     app.stage.addChild(this.particles.view);
+    this.flash = new Sprite(fxTexture('glow'));
+    this.flash.anchor.set(0.5);
+    this.flash.blendMode = 'add';
+    this.flash.alpha = 0;
+    this.flash.visible = false;
+    app.stage.addChild(this.flash);
 
     app.ticker.maxFPS = TARGET_FPS;
     app.ticker.add(this.update, this);
 
-    this.celebrateOff = bus.on('celebrate', (p) => this.onCelebrate(p.tier));
+    this.celebrateOff = bus.on('celebrate', (p) => this.onCelebrate(p.tier, p.final));
     // Bonus ambience: tint the background for the duration of free spins.
-    this.freeSpinsOnOff = bus.on('freespins:start', () => this.background?.setFreeSpins(true));
-    this.freeSpinsEndOff = bus.on('freespins:end', () => this.background?.setFreeSpins(false));
+    this.freeSpinsOnOff = bus.on('freespins:start', () => {
+      this.background?.setFreeSpins(true);
+      this.featureHit(0xff45e0, 2.2, 14);
+    });
+    this.freeSpinsEndOff = bus.on('freespins:end', () => {
+      this.background?.setFreeSpins(false);
+      this.featureHit(0xffd166, 1.2, 0);
+    });
+    this.extraOffs.push(
+      bus.on('ladder:step', () => this.featureHit(0xffd166, 0.8, 6)),
+      bus.on('freespins:retrigger', () => this.featureHit(0xff45e0, 1.4, 8))
+    );
 
     this.observeResize(options.container);
     this.resize();
@@ -141,6 +165,21 @@ export class Stage {
     this.background?.update(ticker);
     this.reels?.update(ticker);
     this.particles?.update(ticker);
+    const dt = Math.min(0.05, ticker.deltaMS / 1000);
+    // Screen shake: decaying jitter of the board around its resting spot.
+    if (this.shake > 0.05) {
+      this.shake *= Math.exp(-dt * 7);
+      this.world.x = this.baseX + (Math.random() - 0.5) * 2 * this.shake;
+      this.world.y = this.baseY + (Math.random() - 0.5) * 2 * this.shake;
+    } else if (this.shake !== 0) {
+      this.shake = 0;
+      this.world.x = this.baseX;
+      this.world.y = this.baseY;
+    }
+    if (this.flash?.visible) {
+      this.flash.alpha = Math.max(0, this.flash.alpha - dt * 2.2);
+      if (this.flash.alpha <= 0) this.flash.visible = false;
+    }
 
     if (this.onFps) {
       this.fpsAccum += ticker.deltaMS;
@@ -176,32 +215,84 @@ export class Stage {
     this.resize();
   }
 
-  /** Fire a particle burst sized to the win tier. */
-  private onCelebrate(tier: WinTier): void {
+  /** Board centre and bottom edge in stage coordinates. */
+  private boardPoints(): { cx: number; cy: number; bottom: number; width: number } | null {
+    if (!this.reels) return null;
+    const { width, height } = this.reels.boardSize;
+    const scale = this.world.scale.x;
+    return {
+      cx: this.baseX + (width / 2) * scale,
+      cy: this.baseY + (height / 2) * scale,
+      bottom: this.baseY + height * scale,
+      width: width * scale,
+    };
+  }
+
+  /** A feature moment: tinted screen flash, a burst and an optional shake. */
+  private featureHit(color: number, power: number, shake: number): void {
+    if (this.reducedMotion) return;
+    const pts = this.boardPoints();
+    if (!pts || !this.particles) return;
+    this.particles.burst(pts.cx, pts.cy, Math.round(40 * power), power);
+    this.shake = Math.max(this.shake, shake);
+    this.flashScreen(color, Math.min(0.85, 0.3 + power * 0.2));
+  }
+
+  /** Full-screen additive bloom flash. */
+  private flashScreen(color: number, alpha: number): void {
+    if (!this.flash || !this.app) return;
+    const w = this.app.screen.width;
+    const h = this.app.screen.height;
+    this.flash.x = w / 2;
+    this.flash.y = h / 2;
+    this.flash.width = Math.max(w, h) * 1.6;
+    this.flash.height = Math.max(w, h) * 1.6;
+    this.flash.tint = color;
+    this.flash.alpha = alpha;
+    this.flash.visible = true;
+  }
+
+  /**
+   * Celebrate a win sized to its tier. Mid-round wins get a burst; the round's
+   * final big-win overlay gets the full show — a sustained gold fountain timed
+   * to the overlay, comet streaks, a screen flash and a shake.
+   */
+  private onCelebrate(tier: WinTier, final: boolean): void {
     if (!this.particles || !this.reels) return;
     // Reduced motion: skip non-essential celebratory particle bursts.
     if (this.reducedMotion) return;
-    const { width, height } = this.reels.boardSize;
-    const scale = this.world.scale.x;
-    const cx = this.world.x + (width / 2) * scale;
-    const cy = this.world.y + (height / 2) * scale;
+    const pts = this.boardPoints();
+    if (!pts) return;
     const power: Record<WinTier, number> = {
       small: 0.6,
       medium: 1,
       big: 1.5,
-      mega: 2.2,
-      epic: 2.6,
-      wincap: 3,
+      mega: 2,
+      epic: 2.4,
+      wincap: 2.8,
     };
     const count: Record<WinTier, number> = {
-      small: 24,
-      medium: 50,
-      big: 90,
-      mega: 140,
-      epic: 170,
-      wincap: 200,
+      small: 18,
+      medium: 40,
+      big: 70,
+      mega: 100,
+      epic: 130,
+      wincap: 160,
     };
-    this.particles.burst(cx, cy, count[tier], power[tier]);
+    const big = tier === 'big' || tier === 'mega' || tier === 'epic' || tier === 'wincap';
+    if (!final) {
+      if (tier === 'small') return; // small wins: the reel-level win FX is enough
+      this.particles.burst(pts.cx, pts.cy, count[tier], power[tier]);
+      if (big) this.shake = Math.max(this.shake, 6);
+      return;
+    }
+    if (!big) return;
+    this.particles.burst(pts.cx, pts.cy, count[tier], power[tier]);
+    this.particles.streaks(pts.cx, pts.cy, Math.round(14 * power[tier]), power[tier] * 0.8);
+    const seconds = tier === 'wincap' ? 4.5 : tier === 'epic' ? 3.2 : 2.6;
+    this.particles.fountain(pts.cx, pts.bottom, pts.width * 0.9, seconds, power[tier] * 0.6);
+    this.shake = Math.max(this.shake, 8 + power[tier] * 4);
+    this.flashScreen(tier === 'mega' ? 0xff45e0 : tier === 'big' ? 0xffd166 : 0x7df9ff, 0.55);
   }
 
   /** Observe host element size changes for responsive scaling. */
@@ -239,8 +330,10 @@ export class Stage {
     const scale = Math.min(availW / fit.width, availH / fit.height);
     const centerY = this.insetTop + availH / 2;
     this.world.scale.set(scale);
-    this.world.x = (w - width * scale) / 2;
-    this.world.y = centerY - (height * scale) / 2;
+    this.baseX = (w - width * scale) / 2;
+    this.baseY = centerY - (height * scale) / 2;
+    this.world.x = this.baseX;
+    this.world.y = this.baseY;
 
     // Record the logical viewport the board was laid out against. This must
     // equal the CSS viewport at every device pixel ratio; the e2e responsiveness
@@ -262,6 +355,8 @@ export class Stage {
     this.celebrateOff?.();
     this.freeSpinsOnOff?.();
     this.freeSpinsEndOff?.();
+    for (const off of this.extraOffs) off();
+    this.extraOffs = [];
     this.resizeObserver?.disconnect();
     if (this.canvasEl && this.onContextLost)
       this.canvasEl.removeEventListener('webglcontextlost', this.onContextLost);
@@ -273,5 +368,6 @@ export class Stage {
     this.particles?.destroy();
     this.app?.destroy(true, { children: true });
     this.app = null;
+    destroyFxTextures();
   }
 }
