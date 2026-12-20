@@ -7,6 +7,17 @@ entries below this point are maintained automatically by
 [Release Please](https://github.com/googleapis/release-please) from Conventional
 Commits.
 
+## [2.1.0](https://github.com/Ranzlappen/AetherSpin/compare/v2.0.0...v2.1.0) (2026-12-20)
+
+
+### Features
+
+* **audio:** production sound set — designed SFX, composed music, audio director ([5ed38db](https://github.com/Ranzlappen/AetherSpin/commit/5ed38db981a7247eee251d3a97ac7a870465e084))
+* **audio:** production sound set — designed SFX, composed music, audio director ([64cd421](https://github.com/Ranzlappen/AetherSpin/commit/64cd421ace0378a34246347d8cb1b4224ca6c8ac))
+* **frontend:** particle FX, celebration overlays and HUD polish ([e868496](https://github.com/Ranzlappen/AetherSpin/commit/e868496945ebcd017feea842fbdfab757b869fe7))
+* **frontend:** physical reel motion and animated win presentation ([20863e1](https://github.com/Ranzlappen/AetherSpin/commit/20863e19f4f860bf13b2e3b7a9a3a6fb625e555c))
+* **frontend:** Stake currency display and RGS bet levels ([3c8ab47](https://github.com/Ranzlappen/AetherSpin/commit/3c8ab47bdfdbeebe3c45ba58fd1680c1a25a817d))
+
 ## [2.0.0](https://github.com/Ranzlappen/AetherSpin/compare/v1.11.2...v2.0.0) (2026-07-23)
 
 
