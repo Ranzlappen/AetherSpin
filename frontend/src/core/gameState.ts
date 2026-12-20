@@ -61,13 +61,20 @@ export const balance: Writable<number> = writable(0);
 /** Wallet currency code (e.g. `USD`). */
 export const currency: Writable<string> = writable('USD');
 
-/** Index into {@link betLevels}. */
+/**
+ * The bet amounts the player can choose from, in wallet currency, ascending.
+ * Starts as the game definition's ladder; {@link applyBetConfig} replaces it
+ * with the levels the RGS sends for the player's currency.
+ */
+export const betLadder: Writable<readonly number[]> = writable(betLevels);
+
+/** Index into {@link betLadder}. */
 export const betLevelIndex: Writable<number> = writable(defaultBetLevelIndex);
 
-/** Current bet (dollars) derived from the selected level. */
+/** Current bet (wallet currency) derived from the selected level. */
 export const currentBet: Readable<number> = derived(
-  betLevelIndex,
-  ($i) => betLevels[Math.max(0, Math.min($i, betLevels.length - 1))] ?? betLevels[0]
+  [betLadder, betLevelIndex],
+  ([$ladder, $i]) => $ladder[Math.max(0, Math.min($i, $ladder.length - 1))] ?? $ladder[0] ?? 0
 );
 
 /** Total win of the current/last round (dollars). */
@@ -130,7 +137,8 @@ export const insufficientFunds: Readable<boolean> = derived(
 
 /** Increase the bet level by one step (clamped to the highest level). */
 export function increaseBet(): void {
-  betLevelIndex.update((i) => Math.min(i + 1, betLevels.length - 1));
+  const top = get(betLadder).length - 1;
+  betLevelIndex.update((i) => Math.min(i + 1, top));
 }
 
 /** Decrease the bet level by one step (clamped to the lowest level). */
@@ -146,4 +154,42 @@ export function resetFreeSpins(): void {
 /** Read the current bet synchronously (dollars). */
 export function getCurrentBet(): number {
   return get(currentBet);
+}
+
+/** Bet settings from the RGS `authenticate` response, in wallet currency. */
+export interface BetConfig {
+  betLevels: readonly number[];
+  minBet?: number;
+  maxBet?: number;
+  /** Bet amount to start on (an amount, not an index). */
+  defaultBetLevel?: number;
+}
+
+/** Index of the level closest to `amount`. */
+function nearestLevel(ladder: readonly number[], amount: number): number {
+  let best = 0;
+  for (let i = 1; i < ladder.length; i++) {
+    if (Math.abs(ladder[i] - amount) < Math.abs(ladder[best] - amount)) best = i;
+  }
+  return best;
+}
+
+/**
+ * Adopt the operator's bet ladder for the player's currency. Levels outside
+ * `minBet`..`maxBet` (when given) are dropped; an empty result keeps the game
+ * definition's ladder (local demo / an RGS that sends no levels). The player
+ * starts on `defaultBetLevel` when given, otherwise on the level nearest their
+ * current bet.
+ */
+export function applyBetConfig(config: BetConfig): void {
+  const min = config.minBet && config.minBet > 0 ? config.minBet : 0;
+  const max = config.maxBet && config.maxBet > 0 ? config.maxBet : Infinity;
+  const levels = [...new Set(config.betLevels)]
+    .filter((v) => Number.isFinite(v) && v > 0 && v >= min && v <= max)
+    .sort((a, b) => a - b);
+  if (levels.length === 0) return;
+  const target =
+    config.defaultBetLevel && config.defaultBetLevel > 0 ? config.defaultBetLevel : get(currentBet);
+  betLadder.set(levels);
+  betLevelIndex.set(nearestLevel(levels, target));
 }

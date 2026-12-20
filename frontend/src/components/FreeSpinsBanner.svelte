@@ -15,13 +15,17 @@
   <div class="banner panel" role="status">
     <div class="row">
       <span class="title neon-text">{$t('hud.freeSpins')}</span>
-      <span class="count">
+      <span class="count num">
         {$freeSpins.total - $freeSpins.remaining} / {$freeSpins.total}
       </span>
     </div>
     <div class="ladder">
       {#each ladderSteps as step (step)}
-        <span class="rung" class:active={$freeSpins.globalMultiplier >= step}>
+        <span
+          class="rung num"
+          class:active={$freeSpins.globalMultiplier >= step}
+          class:current={$freeSpins.globalMultiplier === step}
+        >
           x{step}
         </span>
       {/each}
@@ -48,6 +52,8 @@
     align-items: baseline;
   }
   .title {
+    font-family: var(--font-display);
+    font-size: 0.85rem;
     font-weight: 900;
     color: var(--neon-magenta);
     letter-spacing: 0.1em;
@@ -74,7 +80,29 @@
   .rung.active {
     color: var(--neon-gold);
     border-color: var(--neon-gold);
+    background: linear-gradient(180deg, rgba(255, 209, 102, 0.22), rgba(255, 209, 102, 0.04));
     box-shadow: 0 0 10px rgba(255, 209, 102, 0.4);
+  }
+  /* The rung just reached flares as the ladder steps up. */
+  .rung.current {
+    animation: rungFlare 0.7s cubic-bezier(0.2, 1.6, 0.4, 1);
+    box-shadow:
+      0 0 16px rgba(255, 209, 102, 0.75),
+      inset 0 0 10px rgba(255, 209, 102, 0.35);
+  }
+  @keyframes rungFlare {
+    0% {
+      transform: scale(1);
+      filter: brightness(1);
+    }
+    35% {
+      transform: scale(1.35);
+      filter: brightness(2);
+    }
+    100% {
+      transform: scale(1);
+      filter: brightness(1);
+    }
   }
   .accumulated {
     font-size: 0.75rem;

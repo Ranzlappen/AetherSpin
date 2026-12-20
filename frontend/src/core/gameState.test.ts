@@ -12,10 +12,13 @@ import {
   freeSpins,
   resetFreeSpins,
   getCurrentBet,
+  betLadder,
+  applyBetConfig,
 } from './gameState';
 import { betLevels, defaultBetLevelIndex } from '../config/gameConfig';
 
 beforeEach(() => {
+  betLadder.set(betLevels);
   betLevelIndex.set(defaultBetLevelIndex);
   balance.set(1000);
   currency.set('USD');
@@ -78,5 +81,34 @@ describe('free spins state', () => {
       globalMultiplier: 1,
       accumulated: 0,
     });
+  });
+});
+
+describe('RGS bet config', () => {
+  it('adopts the operator ladder and starts on defaultBetLevel', () => {
+    applyBetConfig({ betLevels: [100, 10, 50, 20], minBet: 10, maxBet: 100, defaultBetLevel: 50 });
+    expect(get(betLadder)).toEqual([10, 20, 50, 100]); // sorted
+    expect(getCurrentBet()).toBe(50);
+    increaseBet();
+    increaseBet(); // clamps at the new top level
+    expect(getCurrentBet()).toBe(100);
+  });
+
+  it('drops levels outside min/max and duplicates', () => {
+    applyBetConfig({ betLevels: [5, 10, 10, 20, 500, -1, Number.NaN], minBet: 10, maxBet: 100 });
+    expect(get(betLadder)).toEqual([10, 20]);
+  });
+
+  it('without a default, keeps the level nearest the current bet', () => {
+    betLevelIndex.set(betLevels.indexOf(1));
+    applyBetConfig({ betLevels: [0.2, 0.8, 2, 4] });
+    expect(getCurrentBet()).toBe(0.8);
+  });
+
+  it('keeps the definition ladder when the RGS sends no usable levels', () => {
+    const before = getCurrentBet();
+    applyBetConfig({ betLevels: [], minBet: 0, maxBet: 0, defaultBetLevel: 0 });
+    expect(get(betLadder)).toEqual(betLevels);
+    expect(getCurrentBet()).toBe(before);
   });
 });

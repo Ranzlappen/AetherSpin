@@ -6,6 +6,16 @@
  */
 import { Container, Graphics, Sprite, Texture, Ticker } from 'pixi.js';
 import { assetRegistry } from '../core/assetLoader';
+import { fxTexture } from './fxTextures';
+
+/** One free-spins forge ember: rises, sways and fades. */
+interface Ember {
+  sprite: Sprite;
+  vy: number;
+  sway: number;
+  phase: number;
+  size: number;
+}
 
 interface Star {
   sprite: Sprite;
@@ -45,6 +55,9 @@ export class Background {
   /** Faint radial warp field: motes accelerating outward from the centre. */
   private readonly warpLayer = new Container();
   private readonly warp: WarpMote[] = [];
+  /** Free-spins "superheated forge": embers rising through the scene. */
+  private readonly emberLayer = new Container();
+  private readonly embers: Ember[] = [];
   private reducedMotion = false;
   private readonly stars: Star[] = [];
   private width = 1280;
@@ -65,9 +78,12 @@ export class Background {
     this.view.addChild(this.modeOverlay);
     this.view.addChild(this.warpLayer);
     this.view.addChild(this.starLayer);
+    this.view.addChild(this.emberLayer);
+    this.emberLayer.visible = false;
     this.starTexture = Background.makeStarTexture();
     this.buildStars(160);
     this.buildWarp(70);
+    this.buildEmbers(56);
     this.draw();
   }
 
@@ -167,6 +183,31 @@ export class Background {
     };
   }
 
+  /** Populate the (initially hidden) free-spins ember field. */
+  private buildEmbers(count: number): void {
+    const tex = fxTexture('spark');
+    for (let i = 0; i < count; i++) {
+      const sprite = new Sprite(tex);
+      sprite.anchor.set(0.5);
+      sprite.blendMode = 'add';
+      const warm = [0xff7b54, 0xffb300, 0xff45e0, 0xffd166];
+      sprite.tint = warm[i % warm.length];
+      const size = 10 + Math.random() * 26;
+      sprite.width = size;
+      sprite.height = size;
+      sprite.x = Math.random() * this.width;
+      sprite.y = Math.random() * this.height;
+      this.emberLayer.addChild(sprite);
+      this.embers.push({
+        sprite,
+        vy: 40 + Math.random() * 90,
+        sway: 10 + Math.random() * 30,
+        phase: Math.random() * 6.28,
+        size,
+      });
+    }
+  }
+
   /** Suppress the ambient warp drift under OS "reduce motion". */
   setReducedMotion(reduced: boolean): void {
     this.reducedMotion = reduced;
@@ -250,6 +291,24 @@ export class Background {
       this.modeOverlay.alpha = this.overlayAlpha;
     }
     this.modeOverlay.visible = this.overlayAlpha > 0.004;
+
+    // Forge embers ride the same cross-fade as the bonus tint.
+    const emberLevel = this.overlayAlpha / 0.34;
+    this.emberLayer.visible = emberLevel > 0.01 && !this.reducedMotion;
+    if (this.emberLayer.visible) {
+      this.emberLayer.alpha = emberLevel;
+      for (const e of this.embers) {
+        e.sprite.y -= e.vy * dt;
+        e.phase += dt * 1.7;
+        e.sprite.x += Math.sin(e.phase) * e.sway * dt;
+        if (e.sprite.y < -20) {
+          e.sprite.y = this.height + 20;
+          e.sprite.x = Math.random() * this.width;
+        }
+        const k = Math.max(0, Math.min(1, e.sprite.y / this.height));
+        e.sprite.alpha = 0.25 + 0.75 * k * (0.7 + 0.3 * Math.sin(e.phase * 3));
+      }
+    }
   }
 
   /** Tear down resources. */

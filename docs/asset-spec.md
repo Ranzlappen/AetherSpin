@@ -92,31 +92,39 @@ ways-cosmic (brighter/expansive), **Stellar Clusters** cluster-cosmic
 
 ---
 
-## 2. Audio — DELIVERED (final SFX)
+## 2. Audio — DELIVERED (designed SFX + music)
 
-7 final SFX ship in `frontend/public/audio/<name>.wav` (44.1 kHz/16-bit mono,
-peaks ≈ −1 dBFS). To revise one, replace the file; keep the name. Still open:
-optional base/free-spins music loops (needs a small loop manager in `sound.ts`).
+19 SFX cues and 2 music loops ship in `frontend/public/audio/` as **WebM/Vorbis +
+MP3 fallback** (`<name>.webm` / `<name>.mp3`; loops under `audio/music/`). They
+are synthesized, mixed and mastered offline by `scripts/gen-audio.mjs`
+(deterministic, `node scripts/gen-audio.mjs [names…]`, needs `ffmpeg`). Cue
+names and the per-cue mix live in `src/core/sound.ts`; which game event plays
+which cue is decided by `src/core/audioDirector.ts`. A sound designer's final
+files are a pure drop-in: keep the names, ship both formats.
 
-| Sound name      | File                             | Plays when…                        | Suggested character            | Length    |
-| --------------- | -------------------------------- | ---------------------------------- | ------------------------------ | --------- |
-| `spin`          | `public/audio/spin.wav`          | the reels start spinning           | rising whoosh / energise       | 0.3–0.6 s |
-| `reelStop`      | `public/audio/reelStop.wav`      | each reel lands (fires per reel)   | short tactile thunk; not harsh | ≤ 0.15 s  |
-| `win`           | `public/audio/win.wav`           | a standard (small) win resolves    | bright, pleasant chime         | 0.3–0.6 s |
-| `bigWin`        | `public/audio/bigWin.wav`        | a big/mega win resolves            | celebratory rising fanfare     | 0.6–1.2 s |
-| `scatter`       | `public/audio/scatter.wav`       | scatters land (reserved/available) | sparkly shimmer / magical      | 0.4–0.8 s |
-| `freeSpinStart` | `public/audio/freeSpinStart.wav` | free spins are entered             | hopeful rising fanfare         | 0.6–1.0 s |
-| `buttonClick`   | `public/audio/buttonClick.wav`   | any UI button (spin, bet ±, etc.)  | crisp, subtle UI blip          | ≤ 0.1 s   |
+| Cue                                | Plays when…                                                                           |
+| ---------------------------------- | ------------------------------------------------------------------------------------- |
+| `spin` / `spinLoop`                | spin pressed / seamless bed while reels turn (stopped on last landing)                |
+| `reelStop`                         | each reel lands (pitch + pan step per reel)                                           |
+| `scatterLand` / `anticipation`     | a scatter lands (rising pitch) / near-miss riser on the pending reel                  |
+| `scatter` / `freeSpinStart`        | free spins triggered / bonus intro                                                    |
+| `freeSpinEnd` / `ladderStep`       | bonus summary / multiplier-ladder step                                                |
+| `expandWild` / `multiplierWild`    | expanding wild beam / multiplier badge ignites                                        |
+| `win` / `winMedium` / `bigWin`     | small, medium and big tier wins                                                       |
+| `tierUp` / `coinTick` / `countEnd` | celebration tier escalation / rollup ticks / rollup lands                             |
+| `winCap` / `buttonClick`           | max win reached / UI button                                                           |
+| music `base` / `freespins`         | 88 BPM ambient loop / 124 BPM driving bonus loop (cross-faded, ducked under fanfares) |
 
 **Audio spec**
 
-- **Format:** WAV works; for production prefer `webm` (Opus) **+** `mp3` fallback
-  (list both in `SOUND_SOURCES[name]` — Howler picks the first it can play).
-- **Loudness:** normalize to a consistent perceived level; `reelStop`/`buttonClick`
-  noticeably quieter than wins. Peak ≤ −1 dBFS, no clipping; smooth fades to avoid
-  clicks.
-- **Mono** is fine for SFX; keep files small (these load at boot).
-- Sounds with no file simply don't play, so you can add these one at a time.
+- **Format:** `webm` (Vorbis or Opus) **+** `mp3` fallback for every cue — Howler
+  picks the first the browser can play; `e2e/assets.spec.ts` checks both are served.
+- **Loudness:** RMS-normalized per cue, peaks ≤ −0.7 dBFS after encoding, no
+  DC/clipping; music sits under SFX (`MUSIC_VOLUME`) and is ducked for fanfares.
+- **Mono** for tactile cues (`reelStop`, `coinTick`, `buttonClick`, `spinLoop`),
+  stereo for everything with space. Loops are sample-seamless.
+- Sounds with no file simply don't play; Howler itself is loaded on demand so it
+  never weighs on the boot bundle.
 
 ---
 

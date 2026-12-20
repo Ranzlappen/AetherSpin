@@ -12,6 +12,7 @@
   --radius: 14px;
   --shadow-neon: 0 0 18px rgba(125, 249, 255, 0.35);
   --font: "Rajdhani", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Orbitron", "Rajdhani", "Segoe UI", system-ui, sans-serif;
 }
 
 * {
@@ -78,10 +79,22 @@ button:disabled {
 }
 
 .panel {
-  background: var(--bg-panel);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 45%),
+    var(--bg-panel);
   border: 1px solid rgba(125, 249, 255, 0.22);
   border-radius: var(--radius);
   backdrop-filter: blur(8px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+/* Numeric read-outs (balance, bet, wins) in the display face. */
+.num {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
 }
 
 .btn {

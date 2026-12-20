@@ -48,11 +48,12 @@ export interface PlaybackTimings {
 
 /** Default timings used in production. */
 export const DEFAULT_TIMINGS: PlaybackTimings = {
-  reveal: 650,
+  // Beats held *after* the reels have visibly landed (see REEL_SETTLE_CAP_MS).
+  reveal: 220,
   lineWins: 900,
   scatter: 800,
   freeSpinTransition: 1400,
-  freeSpinReveal: 600,
+  freeSpinReveal: 220,
   ladder: 500,
   freeSpinEnd: 1600,
   settle: 400,
@@ -61,6 +62,13 @@ export const DEFAULT_TIMINGS: PlaybackTimings = {
 
 /** Turbo mode multiplies presentation delays by this factor. */
 export const TURBO_SCALE = 0.35;
+
+/**
+ * Upper bound on waiting for the renderer's `reels:settled` after a reveal.
+ * The reels normally land well inside this (anticipation included); the cap
+ * only matters when no renderer is listening (renderer failure, unit tests).
+ */
+export const REEL_SETTLE_CAP_MS = 6000;
 
 /** Classify a win amount (as a multiple of the bet) into a celebration tier. */
 export function classifyWin(winMultiplier: number): WinTier {
@@ -150,6 +158,23 @@ export class BookPlayer {
     const effective = get(turbo) ? Math.max(turboFloor, Math.round(ms * TURBO_SCALE)) : ms;
     await Promise.race([
       this.wait(effective),
+      new Promise<void>((resolve) => {
+        this.skipSignal = resolve;
+      }),
+    ]);
+    this.skipSignal = null;
+  }
+
+  /**
+   * Hold until `signal` fires (the renderer reports the reels at rest), capped
+   * at `capMs` (turbo-scaled like {@link pause}); a skip resolves it at once.
+   */
+  private async pauseUntil(signal: Promise<void>, capMs: number): Promise<void> {
+    if (this.skipRequested) return;
+    const cap = get(turbo) ? Math.round(capMs * TURBO_SCALE) : capMs;
+    await Promise.race([
+      signal,
+      this.wait(cap),
       new Promise<void>((resolve) => {
         this.skipSignal = resolve;
       }),
@@ -265,8 +290,8 @@ export class BookPlayer {
    */
   private celebrate(winMultiplier: number, amountDollars: number): void {
     const tier = classifyWin(winMultiplier);
+    // The audio director voices the tier (win / winMedium / bigWin).
     bus.emit('celebrate', { tier, amount: amountDollars, final: false });
-    sound.play(tier === 'small' ? 'win' : 'bigWin');
   }
 
   /** Replay every event of a book in order. `bet` is the stake in dollars. */
@@ -292,6 +317,12 @@ export class BookPlayer {
         // engine samples and commits them); only fall back to client-side
         // detection for legacy books that don't include them.
         const multiplierWilds = event.multiplierWilds ?? detectMultiplierWilds(event.board, event.gameType);
+        // Wins must not light up while trailing reels are still spinning: wait
+        // for the renderer to report every reel landed, then hold a short beat.
+        let offSettled: () => void = () => {};
+        const settled = new Promise<void>((resolve) => {
+          offSettled = bus.once('reels:settled', () => resolve());
+        });
         bus.emit('board:reveal', {
           board: event.board,
           gameType: event.gameType,
@@ -300,6 +331,8 @@ export class BookPlayer {
           anticipation: countScatters(event.board) >= 2,
           turbo: get(turbo),
         });
+        await this.pauseUntil(settled, REEL_SETTLE_CAP_MS);
+        offSettled();
         if (event.gameType === 'free') {
           gameMode.set('free');
           if (event.spin !== undefined && event.spinsTotal !== undefined) {
@@ -314,7 +347,8 @@ export class BookPlayer {
         } else {
           await this.pause(this.timings.reveal);
         }
-        sound.play('reelStop');
+        // Per-reel landing cues are played by the audio director as each reel
+        // visibly stops (`reel:landed`), not here.
         return runningWin;
       }
 

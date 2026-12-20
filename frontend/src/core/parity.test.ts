@@ -74,7 +74,7 @@ class ReplayTransport implements RgsTransport {
   async authenticate(): Promise<AuthenticateResult> {
     return {
       balance: { amount: 100, currency: 'USD' },
-      config: { minBet: 0.1, maxBet: 100, stepBet: 0.1, betLevels: [] },
+      config: { minBet: 0.1, maxBet: 100, stepBet: 0.1, betLevels: [], defaultBetLevel: 0 },
       round: null,
       statusCode: 'SUCCESS',
     };

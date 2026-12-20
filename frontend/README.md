@@ -104,8 +104,9 @@ reveal(base) → lineWins → scatterWin → freeSpinTrigger
 The game ships with **final art** — WebP symbol tiles in `public/symbols/`,
 the nebula background (`public/bg/`), reel frame (`public/ui/`), logo
 (`public/brand/`), and win/free-spins FX plates (`public/fx/`), declared in
-`ASSET_MANIFEST` (`src/config/assets.ts`) — plus **placeholder audio**
-(synthesized WAVs in `public/audio/`, from `scripts/gen-placeholder-audio.mjs`).
+`ASSET_MANIFEST` (`src/config/assets.ts`) — plus **designed audio**
+(19 SFX + 2 music loops as webm/mp3 in `public/audio/`, rendered by
+`scripts/gen-audio.mjs`).
 Every asset is optional: a missing or undecodable file is skipped and the
 renderer falls back to procedural Pixi `Graphics`/`Text`, so swapping any file
 is a pure drop-in (see `docs/asset-spec.md` for exact deliverables).

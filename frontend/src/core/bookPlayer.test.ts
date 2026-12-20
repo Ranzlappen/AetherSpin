@@ -35,7 +35,7 @@ class FakeTransport implements RgsTransport {
   async authenticate(): Promise<AuthenticateResult> {
     return {
       balance: this.bal(this.balanceAfterPlay),
-      config: { minBet: 0.1, maxBet: 100, stepBet: 0.1, betLevels: [] },
+      config: { minBet: 0.1, maxBet: 100, stepBet: 0.1, betLevels: [], defaultBetLevel: 0 },
       round: null,
       statusCode: 'SUCCESS',
     };
@@ -361,7 +361,7 @@ class FlakySettleTransport implements RgsTransport {
     this.authCalls++;
     return {
       balance: { amount: this.authBalance, currency: 'USD' },
-      config: { minBet: 0.1, maxBet: 100, stepBet: 0.1, betLevels: [] },
+      config: { minBet: 0.1, maxBet: 100, stepBet: 0.1, betLevels: [], defaultBetLevel: 0 },
       round: this.roundOnReauth,
       statusCode: 'SUCCESS',
     };

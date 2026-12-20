@@ -520,6 +520,7 @@ export class MockRgsClient implements RgsTransport {
         maxBet: gameDefinition.bet.maxBet,
         stepBet: gameDefinition.bet.stepBet,
         betLevels: this.betLevels,
+        defaultBetLevel: this.betLevels[gameDefinition.bet.defaultLevelIndex] ?? this.betLevels[0],
       },
       round: null,
       statusCode: 'SUCCESS',
