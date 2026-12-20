@@ -24,6 +24,7 @@
   } from '../core/gameState';
   import { startAutoplay, stopAutoplay, type AutoplayRunOptions } from '../core/autoplay';
   import { sound } from '../core/sound';
+  import { initAudioDirector } from '../core/audioDirector';
   import { buyBonusMode, formatCurrency, activeGameId, WINCAP_MULTIPLIER } from '../config/gameConfig';
   import { t, tn, setLocale, localeTag } from '../core/i18n';
   import { announce, announcement, prefersReducedMotion } from '../core/a11y';
@@ -52,6 +53,7 @@
   let transport: RgsTransport | null = null;
   let player: BookPlayer | null = null;
   let reducedMotionOff: (() => void) | null = null;
+  let audioDirectorOff: (() => void) | null = null;
 
   let loading = true;
   let loadingMessage = tn('app.initializing');
@@ -105,6 +107,7 @@
     const bootStart = performance.now();
     sound.load();
     sound.setMuted(false);
+    audioDirectorOff = initAudioDirector();
 
     const params = parseRgsParams();
     setLocale(params.lang); // RGS lang param → UI locale (falls back to English)
@@ -186,6 +189,7 @@
 
   onDestroy(() => {
     reducedMotionOff?.();
+    audioDirectorOff?.();
     insetObserver?.disconnect();
     stopSession();
     stage?.destroy();

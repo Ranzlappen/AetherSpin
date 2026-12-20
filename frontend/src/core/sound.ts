@@ -3,17 +3,64 @@
  * if a source is missing or fails to decode the manager logs and continues, so
  * the game never crashes in environments without assets.
  *
- * The SFX wired below are **placeholder** synthesized clips
- * (`scripts/gen-placeholder-audio.mjs` → `public/audio/*.wav`); a designer's
- * final audio is a pure file replacement under `public/audio/`. URLs resolve
- * through {@link assetUrl} so the same registry works bundle-relative (dev/CI)
- * or from a CDN (`VITE_ASSET_BASE`). No Pixi or Svelte imports.
+ * The cues are synthesized, mixed and mastered offline by
+ * `scripts/gen-audio.mjs` (WebM/Vorbis + MP3 fallback under `public/audio/`);
+ * a sound designer's final files are a pure drop-in — keep the names. URLs
+ * resolve through {@link assetUrl} so the same registry works bundle-relative
+ * (dev/CI) or from a CDN (`VITE_ASSET_BASE`). No Pixi or Svelte imports.
  */
 import { Howl, Howler } from 'howler';
 import { assetUrl } from '../config/assets';
 
 /** Named sounds the game can request. */
-export type SoundName = 'spin' | 'reelStop' | 'win' | 'bigWin' | 'scatter' | 'freeSpinStart' | 'buttonClick';
+export type SoundName =
+  | 'spin'
+  | 'spinLoop'
+  | 'reelStop'
+  | 'scatterLand'
+  | 'anticipation'
+  | 'scatter'
+  | 'win'
+  | 'winMedium'
+  | 'bigWin'
+  | 'coinTick'
+  | 'countEnd'
+  | 'tierUp'
+  | 'freeSpinStart'
+  | 'freeSpinEnd'
+  | 'ladderStep'
+  | 'expandWild'
+  | 'multiplierWild'
+  | 'winCap'
+  | 'buttonClick';
+
+/** Every registered cue, in a stable order (tests + e2e iterate this). */
+export const SOUND_NAMES: readonly SoundName[] = [
+  'spin',
+  'spinLoop',
+  'reelStop',
+  'scatterLand',
+  'anticipation',
+  'scatter',
+  'win',
+  'winMedium',
+  'bigWin',
+  'coinTick',
+  'countEnd',
+  'tierUp',
+  'freeSpinStart',
+  'freeSpinEnd',
+  'ladderStep',
+  'expandWild',
+  'multiplierWild',
+  'winCap',
+  'buttonClick',
+];
+
+/** WebM (Vorbis — the codec Howler probes for "webm") first, MP3 fallback. */
+function sources(path: string): string[] {
+  return [assetUrl(`${path}.webm`), assetUrl(`${path}.mp3`)];
+}
 
 /**
  * Sources per sound (resolved via {@link assetUrl}). An empty array means "no
@@ -21,42 +68,72 @@ export type SoundName = 'spin' | 'reelStop' | 'win' | 'bigWin' | 'scatter' | 'fr
  * `every referenced audio file exists` guard in `sound.test.ts` fails CI on a
  * dangling reference.
  */
-export const SOUND_SOURCES: Record<SoundName, string[]> = {
-  spin: [assetUrl('audio/spin.wav')],
-  reelStop: [assetUrl('audio/reelStop.wav')],
-  win: [assetUrl('audio/win.wav')],
-  bigWin: [assetUrl('audio/bigWin.wav')],
-  scatter: [assetUrl('audio/scatter.wav')],
-  freeSpinStart: [assetUrl('audio/freeSpinStart.wav')],
-  buttonClick: [assetUrl('audio/buttonClick.wav')],
+export const SOUND_SOURCES: Record<SoundName, string[]> = Object.fromEntries(
+  SOUND_NAMES.map((name) => [name, sources(`audio/${name}`)])
+) as Record<SoundName, string[]>;
+
+/**
+ * Per-cue mix levels: the files are loudness-normalized per category, these
+ * set the in-game balance (frequent/tactile cues sit well under the wins).
+ */
+const MIX: Partial<Record<SoundName, number>> = {
+  spin: 0.6,
+  spinLoop: 0.45,
+  reelStop: 0.7,
+  scatterLand: 0.9,
+  anticipation: 0.8,
+  win: 0.75,
+  winMedium: 0.85,
+  coinTick: 0.32,
+  countEnd: 0.9,
+  buttonClick: 0.5,
+  multiplierWild: 0.8,
 };
+
+/** Cues that loop until explicitly stopped. */
+const LOOPING: ReadonlySet<SoundName> = new Set(['spinLoop']);
 
 /** Named ambient music loops (one per game mode). */
 export type MusicName = 'base' | 'freespins';
 
 /**
- * Sources per music loop, resolved like {@link SOUND_SOURCES}. The shipped
- * files are seamless placeholder loops (`scripts/gen-placeholder-music.mjs`);
- * final composed loops (webm/mp3 per `docs/asset-spec.md` §3) are a pure file
- * replacement — prepend the compressed sources to each list.
+ * Sources per music loop, resolved like {@link SOUND_SOURCES}: two composed,
+ * seamless D-minor loops (88 BPM base ambience, 124 BPM free-spins drive) so
+ * the cross-fade between modes stays musical.
  */
 export const MUSIC_SOURCES: Record<MusicName, string[]> = {
-  base: [assetUrl('audio/music/base-loop.wav')],
-  freespins: [assetUrl('audio/music/freespins-loop.wav')],
+  base: sources('audio/music/base-loop'),
+  freespins: sources('audio/music/freespins-loop'),
 };
 
 /** Steady-state music volume (kept low under the SFX). */
-const MUSIC_VOLUME = 0.35;
+const MUSIC_VOLUME = 0.32;
 /** Cross-fade duration between mode loops (ms). */
 const MUSIC_FADE_MS = 1200;
+/** Minimum spacing between count-up ticks (ms) so rollups never machine-gun. */
+const TICK_SPACING_MS = 55;
+
+/** Options for {@link SoundManager.play}. */
+export interface PlayOptions {
+  /** 0..1 volume override (multiplied by the cue's mix level). */
+  volume?: number;
+  /** Playback rate (pitch); 1 = as authored. */
+  rate?: number;
+  /** Stereo pan -1 (left) … +1 (right). */
+  pan?: number;
+}
 
 /** Manages loading, muting and playback of the named sound registry. */
 export class SoundManager {
   private readonly howls = new Map<SoundName, Howl>();
   private readonly music = new Map<MusicName, Howl>();
+  /** Playing instance ids for held cues (loops / stoppable one-shots). */
+  private readonly held = new Map<SoundName, number>();
   private activeMusic: MusicName | null = null;
   private isMuted = false;
   private loaded = false;
+  private duckLevel = 1;
+  private lastTick = 0;
 
   /**
    * Lazily create {@link Howl} instances for every registered source. Sounds with
@@ -73,6 +150,7 @@ export class SoundManager {
           src,
           preload: true,
           html5: false,
+          loop: LOOPING.has(name),
           onloaderror: (_id, err) => console.warn(`[sound] failed to load "${name}":`, err),
         });
         this.howls.set(name, howl);
@@ -119,7 +197,7 @@ export class SoundManager {
       }
       if (next) {
         if (!next.playing()) next.play();
-        next.fade(next.volume() as number, MUSIC_VOLUME, fadeMs);
+        next.fade(next.volume() as number, MUSIC_VOLUME * this.duckLevel, fadeMs);
       }
     } catch (err) {
       console.warn(`[sound] playMusic("${name}") failed:`, err);
@@ -141,6 +219,21 @@ export class SoundManager {
     }
   }
 
+  /**
+   * Duck the music under a big moment (celebration fanfares) and restore it.
+   * @param level 0..1 multiplier on the music volume (1 = no duck).
+   */
+  duckMusic(level: number, fadeMs = 350): void {
+    this.duckLevel = Math.max(0, Math.min(1, level));
+    const howl = this.activeMusic ? this.music.get(this.activeMusic) : undefined;
+    if (!howl) return;
+    try {
+      if (howl.playing()) howl.fade(howl.volume() as number, MUSIC_VOLUME * this.duckLevel, fadeMs);
+    } catch (err) {
+      console.warn('[sound] duckMusic failed:', err);
+    }
+  }
+
   /** The music loop currently targeted (null when stopped). */
   get currentMusic(): MusicName | null {
     return this.activeMusic;
@@ -148,20 +241,72 @@ export class SoundManager {
 
   /**
    * Play a named sound. No-ops (without throwing) when muted, unregistered, or
-   * the asset never loaded.
+   * the asset never loaded. Looping cues ({@link LOOPING}) and anything played
+   * with {@link hold} keep their id so {@link stop} can end them.
    * @param name Sound to play.
-   * @param volume Optional 0..1 volume override.
+   * @param volumeOrOptions 0..1 volume, or {@link PlayOptions}.
+   * @returns The Howler instance id (undefined when nothing played).
    */
-  play(name: SoundName, volume = 1): void {
-    if (this.isMuted) return;
+  play(name: SoundName, volumeOrOptions: number | PlayOptions = {}): number | undefined {
+    if (this.isMuted) return undefined;
     const howl = this.howls.get(name);
-    if (!howl) return;
+    if (!howl) return undefined;
+    const opts: PlayOptions = typeof volumeOrOptions === 'number' ? { volume: volumeOrOptions } : volumeOrOptions;
     try {
+      if (LOOPING.has(name) && this.held.has(name)) return this.held.get(name);
       const id = howl.play();
+      const volume = (opts.volume ?? 1) * (MIX[name] ?? 1);
       howl.volume(Math.max(0, Math.min(1, volume)), id);
+      if (opts.rate && opts.rate !== 1) howl.rate(Math.max(0.5, Math.min(4, opts.rate)), id);
+      if (opts.pan) howl.stereo(Math.max(-1, Math.min(1, opts.pan)), id);
+      if (LOOPING.has(name)) this.held.set(name, id);
+      return id;
     } catch (err) {
       console.warn(`[sound] play("${name}") failed:`, err);
+      return undefined;
     }
+  }
+
+  /** Play a one-shot that can later be cut off with {@link stop} (e.g. risers). */
+  hold(name: SoundName, options: PlayOptions = {}): void {
+    this.stop(name, 0);
+    const id = this.play(name, options);
+    if (id !== undefined) this.held.set(name, id);
+  }
+
+  /** Stop a held/looping cue, with a short fade to avoid clicks. */
+  stop(name: SoundName, fadeMs = 120): void {
+    const howl = this.howls.get(name);
+    const id = this.held.get(name);
+    this.held.delete(name);
+    if (!howl || id === undefined) return;
+    try {
+      if (fadeMs <= 0) {
+        howl.stop(id);
+        return;
+      }
+      howl.fade(howl.volume(id) as number, 0, fadeMs, id);
+      setTimeout(() => {
+        try {
+          howl.stop(id);
+        } catch {
+          /* unloaded meanwhile */
+        }
+      }, fadeMs + 20);
+    } catch (err) {
+      console.warn(`[sound] stop("${name}") failed:`, err);
+    }
+  }
+
+  /**
+   * One count-up tick, rate-limited. `progress` (0..1) raises the pitch so a
+   * rollup audibly climbs toward its total.
+   */
+  tick(progress = 0): void {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (now - this.lastTick < TICK_SPACING_MS) return;
+    this.lastTick = now;
+    this.play('coinTick', { rate: 0.9 + Math.max(0, Math.min(1, progress)) * 0.6 });
   }
 
   /** Mute or unmute all sound globally. */
@@ -190,6 +335,7 @@ export class SoundManager {
     }
     this.howls.clear();
     this.music.clear();
+    this.held.clear();
     this.activeMusic = null;
     this.loaded = false;
   }

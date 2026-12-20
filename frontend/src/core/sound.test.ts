@@ -2,10 +2,10 @@ import { describe, it, expect, vi } from 'vitest';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
-import { SOUND_SOURCES, MUSIC_SOURCES, SoundManager, type SoundName, type MusicName } from './sound';
+import { SOUND_SOURCES, SOUND_NAMES, MUSIC_SOURCES, SoundManager, type MusicName } from './sound';
 
 const PUBLIC = resolve(dirname(fileURLToPath(import.meta.url)), '../../public');
-const NAMES: SoundName[] = ['spin', 'reelStop', 'win', 'bigWin', 'scatter', 'freeSpinStart', 'buttonClick'];
+const NAMES = SOUND_NAMES;
 const MUSIC_NAMES: MusicName[] = ['base', 'freespins'];
 
 describe('sound', () => {
@@ -28,6 +28,13 @@ describe('sound', () => {
     expect(missing, `missing audio under public/: ${missing.join(', ')}`).toEqual([]);
   });
 
+  it('ships both a WebM and an MP3 fallback for every cue and loop', () => {
+    for (const src of [...Object.values(SOUND_SOURCES), ...Object.values(MUSIC_SOURCES)]) {
+      expect(src.some((u) => u.endsWith('.webm'))).toBe(true);
+      expect(src.some((u) => u.endsWith('.mp3'))).toBe(true);
+    }
+  });
+
   it('the SoundManager surface is throw-safe (load/play/mute/dispose)', () => {
     // Howler runs in no-audio mode under jsdom; the manager must stay silent and
     // never throw regardless. Suppress its expected load warnings.
@@ -41,6 +48,14 @@ describe('sound', () => {
       expect(m.muted).toBe(true);
       m.play('win', 0.5); // muted → no-op
       m.setMuted(false);
+      m.play('reelStop', { rate: 1.05, pan: -0.4 });
+      m.play('spinLoop'); // looping cue is held…
+      m.stop('spinLoop'); // …and stoppable
+      m.hold('anticipation');
+      m.stop('anticipation', 0);
+      m.tick(0.5);
+      m.duckMusic(0.3);
+      m.duckMusic(1);
       m.playMusic('base');
       expect(m.currentMusic).toBe('base');
       m.playMusic('base'); // idempotent for the active loop

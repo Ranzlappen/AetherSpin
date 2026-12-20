@@ -42,6 +42,23 @@ export interface GameEventMap {
   'reels:spin': { gameType: 'base' | 'free'; turbo: boolean };
   /** Skip the current presentation: settle spinning reels immediately. */
   'reels:skip': Record<string, never>;
+  /*
+   * Presentation feedback emitted BY the reel renderer as its animation
+   * actually happens (so audio and HUD sync to what the player sees, not to
+   * when the book event was dispatched). Purely cosmetic.
+   */
+  /** The reels visibly started spinning (base spin or a free-spin kick). */
+  'reels:started': { turbo: boolean };
+  /** One reel landed. `scatters` is the running count visible so far. */
+  'reel:landed': { reel: number; scatterOnReel: boolean; scatters: number; last: boolean };
+  /** A trailing reel entered its anticipation (near-miss) hang. */
+  'reels:anticipate': { reel: number };
+  /** Every reel is at rest. */
+  'reels:settled': Record<string, never>;
+  /** A wild expanded to fill its reel. */
+  'fx:expandWild': { reel: number };
+  /** A multiplier wild ignited with this value. */
+  'fx:multiplierWild': { value: number };
   /** Generic UI/log channel. */
   log: { message: string };
 }

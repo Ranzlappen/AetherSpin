@@ -265,8 +265,8 @@ export class BookPlayer {
    */
   private celebrate(winMultiplier: number, amountDollars: number): void {
     const tier = classifyWin(winMultiplier);
+    // The audio director voices the tier (win / winMedium / bigWin).
     bus.emit('celebrate', { tier, amount: amountDollars, final: false });
-    sound.play(tier === 'small' ? 'win' : 'bigWin');
   }
 
   /** Replay every event of a book in order. `bet` is the stake in dollars. */
@@ -314,7 +314,8 @@ export class BookPlayer {
         } else {
           await this.pause(this.timings.reveal);
         }
-        sound.play('reelStop');
+        // Per-reel landing cues are played by the audio director as each reel
+        // visibly stops (`reel:landed`), not here.
         return runningWin;
       }
 
