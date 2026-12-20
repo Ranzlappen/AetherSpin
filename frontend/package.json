@@ -19,6 +19,8 @@
   },
   "dependencies": {
     "@aetherspin/shared": "workspace:*",
+    "@fontsource/orbitron": "^5.3.1",
+    "@fontsource/rajdhani": "^5.3.1",
     "howler": "^2.2.4",
     "pixi.js": "^8.6.6"
   },

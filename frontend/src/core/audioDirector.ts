@@ -26,6 +26,7 @@ function cueForTier(tier: WinTier): 'win' | 'winMedium' | 'bigWin' {
  */
 export function initAudioDirector(mgr: SoundManager = sound): () => void {
   let lastFanfareAt = -Infinity;
+  let lastStopAt = -Infinity;
   const now = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
   const offs = [
@@ -38,7 +39,11 @@ export function initAudioDirector(mgr: SoundManager = sound): () => void {
       // Slight pitch walk across the reels so the cascade sounds mechanical,
       // not like one sample repeated; pan follows the reel position.
       const pan = (reel - 2) * 0.22;
-      mgr.play('reelStop', { rate: 0.96 + reel * 0.025, pan });
+      // A skip lands every reel in the same frame: voice that as one thunk,
+      // not five stacked copies.
+      const t = now();
+      if (t - lastStopAt > 45) mgr.play('reelStop', { rate: 0.96 + reel * 0.025, pan });
+      lastStopAt = t;
       if (scatterOnReel) {
         // Each additional sigil rings a step higher — building toward the trigger.
         mgr.play('scatterLand', { rate: 1 + Math.max(0, scatters - 1) * 0.12, pan });

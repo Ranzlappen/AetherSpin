@@ -12,6 +12,7 @@
   --radius: 14px;
   --shadow-neon: 0 0 18px rgba(125, 249, 255, 0.35);
   --font: "Rajdhani", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Orbitron", "Rajdhani", "Segoe UI", system-ui, sans-serif;
 }
 
 * {

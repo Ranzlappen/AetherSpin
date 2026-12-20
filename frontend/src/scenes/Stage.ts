@@ -12,6 +12,19 @@ import { track } from '../core/telemetry';
 import { preloadAssets } from '../core/assetLoader';
 import { TARGET_FPS } from '../config/gameConfig';
 
+/** Wait (bounded) for the display typefaces Pixi text uses. */
+async function loadFonts(): Promise<void> {
+  if (typeof document === 'undefined' || !document.fonts?.load) return;
+  try {
+    await Promise.race([
+      Promise.all([document.fonts.load('900 24px Orbitron'), document.fonts.load('700 24px Orbitron')]),
+      new Promise((resolve) => setTimeout(resolve, 1500)),
+    ]);
+  } catch {
+    /* fall back to the system face */
+  }
+}
+
 /** Callback invoked roughly once per second with the measured FPS. */
 export type FpsCallback = (fps: number) => void;
 
@@ -96,10 +109,14 @@ export class Stage {
     // boot timeout in App.svelte bounds this, and any per-asset failure falls
     // back to procedural rather than blocking.
     await preloadAssets();
+    // Pixi rasterizes text once; make sure the bundled display face is ready
+    // first so badges and win plates don't bake in a fallback font.
+    await loadFonts();
 
     this.background = new Background();
     this.background.setReducedMotion(this.reducedMotion);
     this.reels = new ReelEngine(app.renderer);
+    this.reels.setReducedMotion(this.reducedMotion);
     this.particles = new Particles();
 
     app.stage.addChild(this.background.view);
@@ -140,6 +157,7 @@ export class Stage {
   setReducedMotion(reduced: boolean): void {
     this.reducedMotion = reduced;
     this.background?.setReducedMotion(reduced);
+    this.reels?.setReducedMotion(reduced);
   }
 
   /**

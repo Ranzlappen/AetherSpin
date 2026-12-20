@@ -33,7 +33,8 @@ describe('audio director', () => {
     expect(f.played()).toContain('spinLoop');
     bus.emit('reel:landed', { reel: 0, scatterOnReel: false, scatters: 0, last: false });
     bus.emit('reel:landed', { reel: 4, scatterOnReel: false, scatters: 0, last: true });
-    expect(f.played().filter((n) => n === 'reelStop')).toHaveLength(2);
+    // Landings in the same instant (a skip) are voiced as one thunk.
+    expect(f.played().filter((n) => n === 'reelStop')).toHaveLength(1);
     expect(f.calls).toContainEqual(['stop', 'spinLoop', undefined]);
   });
 
