@@ -13,6 +13,7 @@
   import { parseReplayMode, loadReplayBooks, makeReplayProvider, replayStatus } from '../core/replayRgs';
   import { BookPlayer } from '../core/bookPlayer';
   import {
+    applyBetConfig,
     balance,
     currency,
     isSpinning,
@@ -219,6 +220,7 @@
       const auth = await transport.authenticate();
       balance.set(auth.balance.amount);
       currency.set(auth.balance.currency);
+      applyBetConfig(auth.config); // the operator's bet sizes for this currency
       startSession(auth.balance.amount); // begin responsible-gaming session tracking
       loading = false;
       void loadPaytable().catch(() => {}); // warm the on-demand chunk

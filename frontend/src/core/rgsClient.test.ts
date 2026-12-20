@@ -63,11 +63,13 @@ describe('RgsClient', () => {
         maxBet: 100_000_000,
         stepBet: 100_000,
         betLevels: [100_000, 1_000_000],
+        defaultBetLevel: 1_000_000,
       },
       round: null,
     });
     const client = new RgsClient({ params, fetchImpl });
     const auth = await client.authenticate();
+    expect(auth.config.defaultBetLevel).toBe(1);
     expect(auth.balance.amount).toBe(50);
     expect(auth.config.minBet).toBe(0.1);
     expect(auth.config.maxBet).toBe(100);

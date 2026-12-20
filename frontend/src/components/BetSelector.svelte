@@ -1,12 +1,18 @@
 <script lang="ts">
   /** Bet-level stepper bound to the definition's bet levels. */
-  import { betLevelIndex, currentBetLabel, increaseBet, decreaseBet, isSpinning } from '../core/gameState';
-  import { betLevels } from '../config/gameConfig';
+  import {
+    betLadder,
+    betLevelIndex,
+    currentBetLabel,
+    increaseBet,
+    decreaseBet,
+    isSpinning,
+  } from '../core/gameState';
   import { sound } from '../core/sound';
   import { t } from '../core/i18n';
 
   $: atMin = $betLevelIndex <= 0;
-  $: atMax = $betLevelIndex >= betLevels.length - 1;
+  $: atMax = $betLevelIndex >= $betLadder.length - 1;
 
   function dec(): void {
     sound.play('buttonClick');
@@ -18,7 +24,7 @@
   }
   function max(): void {
     sound.play('buttonClick');
-    betLevelIndex.set(betLevels.length - 1);
+    betLevelIndex.set($betLadder.length - 1);
   }
 </script>
 

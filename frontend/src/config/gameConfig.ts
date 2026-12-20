@@ -7,6 +7,7 @@
  * Svelte — it is pure data/config logic.
  */
 import type { GameDefinition, GameSymbol, BetMode } from '../../../shared/src/types/game';
+import { currencyDisplay } from './currencies';
 
 // Eagerly bundle every game definition so the client can mount any of them.
 const definitionModules = import.meta.glob('../../../shared/games/*/game-definition.json', {
@@ -154,27 +155,32 @@ export const multiplierWildWeights = gameDefinition.features.multiplierWilds.wei
 export const ladderConfig = gameDefinition.features.freeSpins.multiplierLadder;
 
 /**
- * Format a dollar amount as a localized currency string.
- * @param amount Dollar amount.
- * @param currency ISO currency code (default `USD`).
- * @param locale BCP-47 locale (default `en-US`).
+ * Format an amount in the player's wallet currency, the way Stake Engine games
+ * display it: the currency's own symbol, placement and fixed decimals (see
+ * {@link currencyDisplay}), with digit grouping from the UI locale.
+ * @param amount Amount in whole currency units (not RGS micro-units).
+ * @param currency Wallet currency code (default from the game definition).
+ * @param locale BCP-47 locale for digit grouping (default `en-US`).
  */
 export function formatCurrency(
   amount: number,
   currency = gameDefinition.currency.default,
   locale = 'en-US'
 ): string {
+  const { symbol, decimals, symbolAfter } = currencyDisplay(currency);
+  let digits: string;
   try {
-    return new Intl.NumberFormat(locale, {
-      style: 'currency',
-      currency,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(amount);
+    digits = new Intl.NumberFormat(locale, {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    }).format(Math.abs(amount));
   } catch {
-    // Unknown currency code: fall back to a plain fixed-decimal string.
-    return `${amount.toFixed(2)} ${currency}`;
+    digits = Math.abs(amount).toFixed(decimals); // unknown locale tag
   }
+  // Rounding to the display precision can turn a tiny negative into zero: no "-0".
+  const sign = amount < 0 && Number(Math.abs(amount).toFixed(decimals)) !== 0 ? '-' : '';
+  // A no-break space keeps `0.50 SC` on one line in narrow HUD slots.
+  return symbolAfter ? `${sign}${digits}\u00a0${symbol}` : `${sign}${symbol}${digits}`;
 }
 
 /**

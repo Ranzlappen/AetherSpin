@@ -84,6 +84,14 @@ This module imports `shared/games/novaforged/game-definition.json` and casts it 
 Because this layer is the single read point, retargeting the client to another game is a one-line
 import change (plus assets).
 
+**Currencies.** `formatCurrency` shows each wallet currency the way Stake Engine games do: symbol,
+placement and fixed decimals come from `config/currencies.ts`, a copy of the `stake-engine` SDK's
+table (e.g. `$10.00`, `¥10`, `10.00 zł`, `10 GC` for Gold Coins, `10.00 SC` for Stake Cash). Unlisted
+codes show the code after the number. **Bet sizes** come from the RGS: `authenticate` returns
+`betLevels` / `minBet` / `maxBet` / `defaultBetLevel` for the player's currency and
+`applyBetConfig` (`core/gameState.ts`) installs them; the definition's `bet.levels` are only the
+fallback for the local mock.
+
 ---
 
 ## 4. RGS client & mock mode

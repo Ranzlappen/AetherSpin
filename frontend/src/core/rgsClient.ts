@@ -99,6 +99,8 @@ export interface AuthenticateResult {
     maxBet: number;
     stepBet: number;
     betLevels: number[];
+    /** Bet amount to start on (0 when the RGS sends none). */
+    defaultBetLevel: number;
   };
   round: RoundState | null;
   statusCode: RgsStatusCode;
@@ -313,6 +315,7 @@ export class RgsClient implements RgsTransport {
       maxBet?: number;
       stepBet?: number;
       betLevels?: number[];
+      defaultBetLevel?: number;
     };
     return {
       balance,
@@ -321,6 +324,7 @@ export class RgsClient implements RgsTransport {
         maxBet: fromApiAmount(config.maxBet ?? 0),
         stepBet: fromApiAmount(config.stepBet ?? 0),
         betLevels: (config.betLevels ?? []).map(fromApiAmount),
+        defaultBetLevel: fromApiAmount(config.defaultBetLevel ?? 0),
       },
       round: this.readRound(raw.round),
       statusCode,
